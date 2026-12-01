@@ -23,6 +23,7 @@ import net.minecraft.world.entity.player.Player;
 import de.hysky.skyblocker.config.SkyblockerConfigManager;
 import de.hysky.skyblocker.debug.Debug;
 import de.hysky.skyblocker.injected.SkyblockerEntity;
+import de.hysky.skyblocker.skyblock.entity.MobGlow;
 import de.hysky.skyblocker.skyblock.garden.GreenhousePaste;
 import de.hysky.skyblocker.skyblock.slayers.SlayerManager;
 import de.hysky.skyblocker.skyblock.slayers.boss.voidgloom.LazerTimer;
@@ -52,6 +53,11 @@ public abstract class EntityMixin implements SkyblockerEntity {
 	@ModifyExpressionValue(method = "isInvisibleTo", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;isSpectator()Z"))
 	public boolean skyblocker$showInvisibleArmorStands(boolean isSpectator, Player player) {
 		return isSpectator || (isInvisible() && Utils.isOnHypixel() && Debug.debugEnabled() && SkyblockerConfigManager.get().debug.showInvisibleArmorStands && type.equals(EntityTypes.ARMOR_STAND));
+	}
+
+	@ModifyReturnValue(method = "isCurrentlyGlowing", at = @At("RETURN"))
+	private boolean skyblocker$glowEntitiesWithCustomGlow(boolean original) {
+		return original || MobGlow.hasOrComputeMobGlow((Entity) (Object) this);
 	}
 
 	@ModifyReturnValue(method = "startRiding(Lnet/minecraft/world/entity/Entity;ZZ)Z", at = @At("RETURN"))

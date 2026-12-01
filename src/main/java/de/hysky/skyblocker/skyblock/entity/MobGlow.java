@@ -1,7 +1,6 @@
 package de.hysky.skyblocker.skyblock.entity;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -24,10 +23,7 @@ import de.hysky.skyblocker.skyblock.dungeon.LividColor;
 public class MobGlow {
 	public static final int NO_GLOW = GlowConstants.NO_GLOW;
 	private static final List<MobGlowAdder> ADDERS = new ArrayList<>();
-	/**
-	 * Cache for mob glow. Absence means the entity does not have custom glow.
-	 * If an entity is in the cache, it must have custom glow.
-	 */
+	/** Cache for mob glow computation, including entities without a custom glow. */
 	private static final Object2IntMap<Entity> CACHE = new Object2IntOpenHashMap<>();
 
 	@Init
@@ -43,9 +39,7 @@ public class MobGlow {
 		boolean allowGlow = allowGlowInLivid && state.appearsGlowing() || customGlow;
 
 		if (allowGlow && customGlow) {
-			// Use vanilla outline rendering so custom mob glows remain visible through blocks.
-			state.outlineColor = ARGB.opaque(getMobGlow(entity));
-			return GlowConstants.NO_GLOW;
+			return ARGB.opaque(getMobGlow(entity));
 		} else if (!allowGlow) {
 			return GlowConstants.REMOVE_GLOW;
 		}
@@ -59,22 +53,21 @@ public class MobGlow {
 
 	public static boolean hasOrComputeMobGlow(Entity entity) {
 		if (CACHE.containsKey(entity)) {
-			return true;
+			return CACHE.getInt(entity) != NO_GLOW;
 		}
 		int color = computeMobGlow(entity);
-		if (color != NO_GLOW) {
-			CACHE.put(entity, color);
-			return true;
-		}
-		return false;
+		CACHE.put(entity, color);
+		return color != NO_GLOW;
 	}
 
 	public static int getMobGlow(Entity entity) {
-		return CACHE.getInt(entity);
+		int color = CACHE.getInt(entity);
+		return color == NO_GLOW ? 0 : color;
 	}
 
 	public static int getMobGlowOrDefault(Entity entity, int defaultColor) {
-		return CACHE.getOrDefault(entity, defaultColor);
+		int color = CACHE.getInt(entity);
+		return CACHE.containsKey(entity) && color != NO_GLOW ? color : defaultColor;
 	}
 
 	public static void clearCache() {
@@ -112,9 +105,7 @@ public class MobGlow {
 	}
 
 	public static List<ArmorStand> getArmorStands(Entity entity) {
-		return getArmorStands(entity.level(), entity.getBoundingBox()).stream()
-				.sorted(Comparator.comparingDouble(armorStand -> entity.distanceToSqr(armorStand)))
-				.toList();
+		return getArmorStands(entity.level(), entity.getBoundingBox());
 	}
 
 	public static List<ArmorStand> getArmorStands(Level world, AABB box) {
