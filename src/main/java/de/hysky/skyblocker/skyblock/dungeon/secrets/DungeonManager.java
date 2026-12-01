@@ -226,32 +226,46 @@ public class DungeonManager {
 		for (int mapX = northWestMostRoom.x; mapX + mapRoomSize < 128; mapX += mapStep) {
 			for (int mapZ = northWestMostRoom.y; mapZ + mapRoomSize < 128; mapZ += mapStep) {
 				Vector2i roomMapPos = new Vector2i(mapX, mapZ);
-				if (DungeonMapUtils.getRoomType(map, roomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i())) == null) {
+				Room.Type roomType = DungeonMapUtils.getRoomType(map, roomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i()));
+				if (roomType == null) {
 					continue;
 				}
 
 				Vector2ic physicalPos = getPhysicalPosFromMap(mapEntrancePos, mapRoomSize, physicalEntrancePos, roomMapPos);
+				Vector2i eastRoomMapPos = new Vector2i(mapX + mapStep, mapZ);
+				Vector2i southRoomMapPos = new Vector2i(mapX, mapZ + mapStep);
+				Room.Type eastRoomType = DungeonMapUtils.getRoomType(map, eastRoomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i()));
+				Room.Type southRoomType = DungeonMapUtils.getRoomType(map, southRoomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i()));
 
-				if (mapX + mapStep + mapRoomSize < 128
-						&& DungeonMapUtils.getRoomType(map, new Vector2i(mapX + mapStep + mapRoomSize / 2, mapZ + mapRoomSize / 2)) != null
-						&& isDoorwayOpen(level, physicalPos.x() + 31, physicalPos.y() + 15)) {
+				if (mapX + mapStep + mapRoomSize < 128 && eastRoomType != null
+						&& !isSameMultiSegmentRoom(map, roomMapPos, eastRoomMapPos, roomType)
+						&& isDoorwayOpen(level, physicalPos.x() + 30, physicalPos.y() + 14)) {
 					openDoorwayBoxes.add(new AABB(physicalPos.x() + 30, 69, physicalPos.y() + 14, physicalPos.x() + 34, 73, physicalPos.y() + 18));
 				}
 
-				if (mapZ + mapStep + mapRoomSize < 128
-						&& DungeonMapUtils.getRoomType(map, new Vector2i(mapX + mapRoomSize / 2, mapZ + mapStep + mapRoomSize / 2)) != null
-						&& isDoorwayOpen(level, physicalPos.x() + 15, physicalPos.y() + 31)) {
+				if (mapZ + mapStep + mapRoomSize < 128 && southRoomType != null
+						&& !isSameMultiSegmentRoom(map, roomMapPos, southRoomMapPos, roomType)
+						&& isDoorwayOpen(level, physicalPos.x() + 14, physicalPos.y() + 30)) {
 					openDoorwayBoxes.add(new AABB(physicalPos.x() + 14, 69, physicalPos.y() + 30, physicalPos.x() + 18, 73, physicalPos.y() + 34));
 				}
 			}
 		}
 	}
 
-	private static boolean isDoorwayOpen(Level level, int x, int z) {
-		for (int y = 69; y < 73; y++) {
-			BlockPos pos = new BlockPos(x, y, z);
-			if (!level.hasChunkAt(pos) || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
-				return false;
+	private static boolean isSameMultiSegmentRoom(MapItemSavedData map, Vector2ic roomMapPos, Vector2ic neighbourMapPos, Room.Type roomType) {
+		return Arrays.stream(DungeonMapUtils.getRoomSegments(map, roomMapPos, mapRoomSize, roomType.color))
+				.anyMatch(neighbourMapPos::equals);
+	}
+
+	private static boolean isDoorwayOpen(Level level, int minX, int minZ) {
+		for (int x = minX; x < minX + 4; x++) {
+			for (int z = minZ; z < minZ + 4; z++) {
+				for (int y = 69; y < 73; y++) {
+					BlockPos pos = new BlockPos(x, y, z);
+					if (!level.hasChunkAt(pos) || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
+						return false;
+					}
+				}
 			}
 		}
 
