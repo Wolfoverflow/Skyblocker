@@ -42,7 +42,9 @@ public class MobGlow {
 		boolean allowGlow = allowGlowInLivid && state.appearsGlowing() || customGlow;
 
 		if (allowGlow && customGlow) {
-			return ARGB.opaque(getMobGlow(entity));
+			// Use vanilla outline rendering so custom mob glows remain visible through blocks.
+			state.outlineColor = ARGB.opaque(getMobGlow(entity));
+			return GlowConstants.NO_GLOW;
 		} else if (!allowGlow) {
 			return GlowConstants.REMOVE_GLOW;
 		}
