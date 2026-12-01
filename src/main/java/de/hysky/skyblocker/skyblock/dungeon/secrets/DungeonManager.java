@@ -220,34 +220,37 @@ public class DungeonManager {
 			return;
 		}
 
-		Vector2i northWestMostRoom = getMapPosForNWMostRoom(mapEntrancePos, mapRoomSize);
+		Vector2i mapOrigin = getMapPosForNWMostRoom(mapEntrancePos, mapRoomSize);
 		int mapStep = mapRoomSize + 4;
+		int connectionGap = mapRoomSize + 2;
+		int halfRoom = mapRoomSize / 2;
 
-		for (int mapX = northWestMostRoom.x; mapX + mapRoomSize < 128; mapX += mapStep) {
-			for (int mapZ = northWestMostRoom.y; mapZ + mapRoomSize < 128; mapZ += mapStep) {
-				Vector2i roomMapPos = new Vector2i(mapX, mapZ);
-				Room.Type roomType = DungeonMapUtils.getRoomType(map, roomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i()));
-				if (roomType == null) {
-					continue;
-				}
+		for (int tileX = 0; tileX < 6; tileX++) {
+			for (int tileZ = 0; tileZ < 6; tileZ++) {
+				int mapX = mapOrigin.x + tileX * mapStep;
+				int mapZ = mapOrigin.y + tileZ * mapStep;
+				Vector2ic physicalPos = getPhysicalPosFromMap(mapEntrancePos, mapRoomSize, physicalEntrancePos, new Vector2i(mapX, mapZ));
 
-				Vector2ic physicalPos = getPhysicalPosFromMap(mapEntrancePos, mapRoomSize, physicalEntrancePos, roomMapPos);
-				Vector2i eastRoomMapPos = new Vector2i(mapX + mapStep, mapZ);
-				Vector2i southRoomMapPos = new Vector2i(mapX, mapZ + mapStep);
-				Room.Type eastRoomType = DungeonMapUtils.getRoomType(map, eastRoomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i()));
-				Room.Type southRoomType = DungeonMapUtils.getRoomType(map, southRoomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i()));
-
-				if (mapX + mapStep + mapRoomSize < 128 && eastRoomType != null
+				if (tileX < 5 && isMapDoorConnector(map, mapX + connectionGap, mapZ + halfRoom, mapX + connectionGap, mapZ + halfRoom - 4)
 						&& isDoorwayOpen(level, physicalPos.x() + 30, physicalPos.y() + 14)) {
 					openDoorwayBoxes.add(new AABB(physicalPos.x() + 30, 69, physicalPos.y() + 14, physicalPos.x() + 33, 73, physicalPos.y() + 17));
 				}
 
-				if (mapZ + mapStep + mapRoomSize < 128 && southRoomType != null
+				if (tileZ < 5 && isMapDoorConnector(map, mapX + halfRoom, mapZ + connectionGap, mapX + halfRoom - 4, mapZ + connectionGap)
 						&& isDoorwayOpen(level, physicalPos.x() + 14, physicalPos.y() + 30)) {
 					openDoorwayBoxes.add(new AABB(physicalPos.x() + 14, 69, physicalPos.y() + 30, physicalPos.x() + 17, 73, physicalPos.y() + 33));
 				}
 			}
 		}
+	}
+
+	private static boolean isMapDoorConnector(MapItemSavedData map, int connectorX, int connectorZ, int sideX, int sideZ) {
+		return isOnMap(connectorX, connectorZ) && isOnMap(sideX, sideZ)
+				&& getColor(map, connectorX, connectorZ) != 0 && getColor(map, sideX, sideZ) == 0;
+	}
+
+	private static boolean isOnMap(int x, int z) {
+		return x >= 0 && z >= 0 && x < 128 && z < 128;
 	}
 
 	private static boolean isDoorwayOpen(Level level, int minX, int minZ) {
