@@ -117,6 +117,7 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 public class DungeonManager {
 	private static final Minecraft CLIENT = Minecraft.getInstance();
 	protected static final Logger LOGGER = LoggerFactory.getLogger(DungeonManager.class);
+	private static final float[] OPEN_DOOR_COLOR_COMPONENTS = {0.82f, 0.69f, 0.91f};
 
 	@VisibleForTesting
 	public static final String DUNGEONS_PATH = "dungeons";
@@ -184,6 +185,7 @@ public class DungeonManager {
 	 * The map of dungeon room names to custom waypoints relative to the room.
 	 */
 	private static final Table<String, BlockPos, SecretWaypoint> customWaypoints = HashBasedTable.create();
+	private static final List<AABB> openDoorwayBoxes = new ArrayList<>();
 	private static final Component NOT_MATCHED_TEXT = Component.translatable("skyblocker.dungeons.secrets.notMatched").withColor(TextColor.RED);
 	private static @Nullable CompletableFuture<Void> roomsLoaded;
 	/**
@@ -208,6 +210,52 @@ public class DungeonManager {
 
 	public static boolean isRoomsLoaded() {
 		return roomsLoaded != null && roomsLoaded.isDone();
+	}
+
+	private static void updateOpenDoorwayBoxes(MapItemSavedData map) {
+		openDoorwayBoxes.clear();
+		Level level = CLIENT.level;
+
+		if (mapEntrancePos == null || physicalEntrancePos == null || mapRoomSize == 0 || level == null) {
+			return;
+		}
+
+		Vector2i northWestMostRoom = getMapPosForNWMostRoom(mapEntrancePos, mapRoomSize);
+		int mapStep = mapRoomSize + 4;
+
+		for (int mapX = northWestMostRoom.x; mapX + mapRoomSize < 128; mapX += mapStep) {
+			for (int mapZ = northWestMostRoom.y; mapZ + mapRoomSize < 128; mapZ += mapStep) {
+				Vector2i roomMapPos = new Vector2i(mapX, mapZ);
+				if (DungeonMapUtils.getRoomType(map, roomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i())) == null) {
+					continue;
+				}
+
+				Vector2ic physicalPos = getPhysicalPosFromMap(mapEntrancePos, mapRoomSize, physicalEntrancePos, roomMapPos);
+
+				if (mapX + mapStep + mapRoomSize < 128
+						&& DungeonMapUtils.getRoomType(map, new Vector2i(mapX + mapStep + mapRoomSize / 2, mapZ + mapRoomSize / 2)) != null
+						&& isDoorwayOpen(level, physicalPos.x() + 31, physicalPos.y() + 15)) {
+					openDoorwayBoxes.add(new AABB(physicalPos.x() + 30, 69, physicalPos.y() + 14, physicalPos.x() + 34, 73, physicalPos.y() + 18));
+				}
+
+				if (mapZ + mapStep + mapRoomSize < 128
+						&& DungeonMapUtils.getRoomType(map, new Vector2i(mapX + mapRoomSize / 2, mapZ + mapStep + mapRoomSize / 2)) != null
+						&& isDoorwayOpen(level, physicalPos.x() + 15, physicalPos.y() + 31)) {
+					openDoorwayBoxes.add(new AABB(physicalPos.x() + 14, 69, physicalPos.y() + 30, physicalPos.x() + 18, 73, physicalPos.y() + 34));
+				}
+			}
+		}
+	}
+
+	private static boolean isDoorwayOpen(Level level, int x, int z) {
+		for (int y = 69; y < 73; y++) {
+			BlockPos pos = new BlockPos(x, y, z);
+			if (!level.hasChunkAt(pos) || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	public static Stream<Room> getRoomsStream() {
@@ -698,6 +746,7 @@ public class DungeonManager {
 		}
 
 		getBloodRushDoorPos(map);
+		updateOpenDoorwayBoxes(map);
 
 		Vector2ic physicalPos = DungeonMapUtils.getPhysicalRoomPos(CLIENT.player.position());
 		Vector2ic mapPos = DungeonMapUtils.getMapPosFromPhysical(physicalEntrancePos, mapEntrancePos, mapRoomSize, physicalPos);
@@ -797,6 +846,11 @@ public class DungeonManager {
 	private static void extractRendering(PrimitiveCollector collector) {
 		if (shouldProcess() && currentRoom != null) {
 			currentRoom.extractRendering(collector);
+		}
+
+		for (AABB box : openDoorwayBoxes) {
+			collector.submitFilledBox(box, OPEN_DOOR_COLOR_COMPONENTS, 0.25f, true);
+			collector.submitOutlinedBox(box, OPEN_DOOR_COLOR_COMPONENTS, 5, true);
 		}
 
 		if (bloodRushDoorBox != null && !bloodOpened && SkyblockerConfigManager.get().dungeons.doorHighlight.enableDoorHighlight) {
@@ -999,6 +1053,7 @@ public class DungeonManager {
 		currentRoom = null;
 		boss = DungeonBoss.NONE;
 		bloodRushDoorBox = null;
+		openDoorwayBoxes.clear();
 		bloodOpened = false;
 		hasKey = false;
 		runEnded = false;
