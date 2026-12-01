@@ -1,6 +1,7 @@
 package de.hysky.skyblocker.skyblock.entity;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -111,7 +112,9 @@ public class MobGlow {
 	}
 
 	public static List<ArmorStand> getArmorStands(Entity entity) {
-		return getArmorStands(entity.level(), entity.getBoundingBox());
+		return getArmorStands(entity.level(), entity.getBoundingBox()).stream()
+				.sorted(Comparator.comparingDouble(armorStand -> entity.distanceToSqr(armorStand)))
+				.toList();
 	}
 
 	public static List<ArmorStand> getArmorStands(Level world, AABB box) {
