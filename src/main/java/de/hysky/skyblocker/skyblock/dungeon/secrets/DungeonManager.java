@@ -238,28 +238,21 @@ public class DungeonManager {
 				Room.Type southRoomType = DungeonMapUtils.getRoomType(map, southRoomMapPos.add(mapRoomSize / 2, mapRoomSize / 2, new Vector2i()));
 
 				if (mapX + mapStep + mapRoomSize < 128 && eastRoomType != null
-						&& !isSameMultiSegmentRoom(map, roomMapPos, eastRoomMapPos, roomType)
 						&& isDoorwayOpen(level, physicalPos.x() + 30, physicalPos.y() + 14)) {
-					openDoorwayBoxes.add(new AABB(physicalPos.x() + 30, 69, physicalPos.y() + 14, physicalPos.x() + 34, 73, physicalPos.y() + 18));
+					openDoorwayBoxes.add(new AABB(physicalPos.x() + 30, 69, physicalPos.y() + 14, physicalPos.x() + 33, 73, physicalPos.y() + 17));
 				}
 
 				if (mapZ + mapStep + mapRoomSize < 128 && southRoomType != null
-						&& !isSameMultiSegmentRoom(map, roomMapPos, southRoomMapPos, roomType)
 						&& isDoorwayOpen(level, physicalPos.x() + 14, physicalPos.y() + 30)) {
-					openDoorwayBoxes.add(new AABB(physicalPos.x() + 14, 69, physicalPos.y() + 30, physicalPos.x() + 18, 73, physicalPos.y() + 34));
+					openDoorwayBoxes.add(new AABB(physicalPos.x() + 14, 69, physicalPos.y() + 30, physicalPos.x() + 17, 73, physicalPos.y() + 33));
 				}
 			}
 		}
 	}
 
-	private static boolean isSameMultiSegmentRoom(MapItemSavedData map, Vector2ic roomMapPos, Vector2ic neighbourMapPos, Room.Type roomType) {
-		return Arrays.stream(DungeonMapUtils.getRoomSegments(map, roomMapPos, mapRoomSize, roomType.color))
-				.anyMatch(neighbourMapPos::equals);
-	}
-
 	private static boolean isDoorwayOpen(Level level, int minX, int minZ) {
-		for (int x = minX; x < minX + 4; x++) {
-			for (int z = minZ; z < minZ + 4; z++) {
+		for (int x = minX; x < minX + 3; x++) {
+			for (int z = minZ; z < minZ + 3; z++) {
 				for (int y = 69; y < 73; y++) {
 					BlockPos pos = new BlockPos(x, y, z);
 					if (!level.hasChunkAt(pos) || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
